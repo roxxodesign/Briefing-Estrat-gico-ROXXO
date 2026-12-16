@@ -84,7 +84,7 @@ shimmer(TL.keyIn, TL.keySpinEnd - TL.keyIn + 0.4, 84, 0.05);
 kick(TL.signOn, 0.9); pad(TL.signOn, [60, 64, 67, 72], 2.5, 0.05); bass(TL.signOn, 36, 1.0, 0.28);
 
 // Cenas 5–6: groove pra frente em Dó maior; cada peça da fachada tem seu som
-groove(22.0, TL.worldFade, majorProg, { kick: 0.65, hat: 0.1, clap: true, four: true });
+groove(TL.wallsUp, TL.worldFade, majorProg, { kick: 0.65, hat: 0.1, clap: true, four: true });
 [TL.wallsUp, TL.signMorph, TL.vitrineUp, TL.counterUp, TL.signTextIn, TL.doorUp].forEach((t0, k) => { pluck(t0, [72, 76, 79, 76, 74, 72][k], 0.5, 0.16); whoosh(t0 - 0.25, 0.3, 0.07); });
 [0, 0.06, 0.14, 0.2, 0.3, 0.36, 0.45].forEach((d) => click(TL.vitrineLight + d, 0.22));
 TL.boxesIn.forEach((t0, k) => { whoosh(t0, 0.6, 0.07); thud(t0 + 0.9, 0.35); pluck(t0 + 0.9, 84 + [0, 4, 7, 12][k], 0.3, 0.09); });
@@ -100,9 +100,9 @@ kick(TL.key7ToR, 0.9); bass(TL.key7ToR, 36, 1.0, 0.26);
 whoosh(TL.wordmark - 0.3, 0.45, 0.1);
 pad(TL.wordmark, [60, 64, 67, 71, 74], 6, 0.045);
 pop(TL.handleIn, 0.28); pluck(TL.handleIn, 84, 0.8, 0.12);
-for (let t = 37; t < 43; t += B) hat(t + B / 2, 0.045);
-pad(42.6, [57, 64, 67, 72], 7, 0.05);
-pluck(42.6, 76, 1.5, 0.1); pluck(42.75, 79, 1.5, 0.08); pluck(46.6, 84, 2.0, 0.06);
+for (let t = 36; t < 42; t += B) hat(t + B / 2, 0.045);
+pad(42.0, [57, 64, 67, 72], 7.5, 0.05);
+pluck(42.0, 76, 1.5, 0.1); pluck(42.15, 79, 1.5, 0.08); pluck(46.6, 84, 2.0, 0.06);
 
 // fade final
 for (let i = Math.floor(49.2 * SR); i < N; i++) { const g = 1 - (i - 49.2 * SR) / (0.8 * SR); L[i] *= g; R[i] *= g; }
