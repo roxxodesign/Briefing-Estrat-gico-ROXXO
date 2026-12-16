@@ -57,27 +57,36 @@
   }
 
   // Título: caixa alta, 96–128 px, até 2 linhas, alinhado à esquerda na área segura.
+  // Cada linha é uma string (entra em tin + i*0,1 s) ou uma lista de [texto, tempo] sincronizada com a fala.
   function title(ctx, t, lines, tin, tout, opts = {}) {
+    if (t < (Array.isArray(tin) ? tin[0] : tin) - 0.05 || t > tout + 0.5) return;
     const maxW = W - 2 * TL.safe.x;
+    const segs = lines.map((l, i) => (typeof l === 'string' ? [[l, Array.isArray(tin) ? tin[i] : tin + i * 0.1]] : l));
+    const lineText = (l) => l.map((x) => x[0]).join(' ');
     let size = opts.size || 120;
     let stretch = 'condensed';
     setFont(ctx, size, 900, stretch);
-    const widest = () => Math.max(...lines.map((l) => textW(ctx, l)));
+    const widest = () => Math.max(...segs.map((l) => textW(ctx, lineText(l))));
     while (widest() > maxW && size > 96) { size -= 2; setFont(ctx, size, 900, stretch); }
     if (widest() > maxW) { stretch = 'extra-condensed'; setFont(ctx, size, 900, stretch); }
     const lh = size * 0.98;
     const top = opts.top || TL.safe.top + 20;
-    const color = opts.color || C.white;
-    lines.forEach((line, i) => {
-      const v = vis(t, tin + i * 0.1, tout, 40);
-      if (v.a <= 0) return;
-      ctx.save();
-      ctx.globalAlpha *= v.a;
-      ctx.fillStyle = color;
-      setFont(ctx, size, 900, stretch);
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(line, TL.safe.x, top + size * 0.86 + i * lh + v.dy);
-      ctx.restore();
+    segs.forEach((l, i) => {
+      let x = TL.safe.x;
+      l.forEach(([word, t0]) => {
+        setFont(ctx, size, 900, stretch);
+        const w = textW(ctx, word + ' ');
+        const v = vis(t, t0, tout, 40);
+        if (v.a > 0) {
+          ctx.save();
+          ctx.globalAlpha *= v.a;
+          ctx.fillStyle = opts.color || C.white;
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(word, x, top + size * 0.86 + i * lh + v.dy);
+          ctx.restore();
+        }
+        x += w;
+      });
     });
   }
 
@@ -401,9 +410,13 @@
     // vitrine
     if (light > 0) {
       ctx.save(); ctx.globalAlpha = light; ctx.fillStyle = C.white; ctx.fillRect(140, 790, 480, 540);
-      const bA = 1 - prog(t, 2.8, 0.3);
-      ctx.fillStyle = C.gray; ctx.globalAlpha = light * bA;
-      [[170, 1110, 150], [340, 1110, 120], [190, 1250, 130], [360, 1250, 160]].forEach(([x, y, w]) => ctx.fillRect(x, y - 70, w, 70));
+      const gone = 1 - prog(t, TL.walkOutStart - 0.4, 0.3);
+      ctx.fillStyle = C.gray;
+      [[170, 1110, 150], [340, 1110, 120], [190, 1250, 130], [360, 1250, 160]].forEach(([x, y, w], i) => {
+        const bv = vis(t, TL.windowBoxes[i], Infinity, 30);
+        ctx.globalAlpha = light * bv.a * gone;
+        if (ctx.globalAlpha > 0) ctx.fillRect(x, y - 70 + bv.dy, w, 70);
+      });
       ctx.globalAlpha = light; ctx.fillStyle = C.bg; ctx.fillRect(140, 1110, 480, 8); ctx.fillRect(140, 1250, 480, 8);
       ctx.restore();
     }
@@ -566,7 +579,7 @@
     if (dv.a > 0) {
       ctx.save(); ctx.globalAlpha *= dv.a; ctx.translate(0, dv.dy);
       ctx.fillStyle = C.lime; ctx.beginPath(); ctx.roundRect(F.dL, F.dT, F.dR - F.dL, G - F.dT, [56, 56, 0, 0]); ctx.fill();
-      const tx = vis(t, TL.doorUp + 0.3, Infinity, 24);
+      const tx = vis(t, TL.doorTextIn, Infinity, 24);
       ctx.globalAlpha = dv.a * tx.a; ctx.fillStyle = C.bg; setFont(ctx, 64, 900, 'condensed'); ctx.textAlign = 'center';
       ctx.fillText('Chamar no', (F.dL + F.dR) / 2, 1262 + tx.dy); ctx.fillText('WhatsApp', (F.dL + F.dR) / 2, 1334 + tx.dy);
       ctx.beginPath(); ctx.arc(F.dR - 40, 1410, 13, 0, 2 * PI); ctx.fill();
@@ -576,10 +589,23 @@
 
   function customers(t) {
     const list = [];
+    // cena 1: clientes entram na loja acesa ("postou, respondeu, vendeu")
+    TL.custEnter.forEach((t0, v) => {
+      const k = prog(t, t0, 1.3);
+      if (t < t0 || k >= 1) return;
+      const x = lerp(1220, 810, smooth(k));
+      const a = 1 - prog(k, 0.75, 0.25);
+      list.push({ x, s: lerp(0.92, 0.84, prog(k, 0.7, 0.3)), f: -1, variant: v, walk: Math.min(1, (1 - k) * 4), phase: (1220 - x) / 44, alpha: a });
+    });
+    // cena 1: "o alcance cai" — alguém passa direto
+    {
+      const k = prog(t, TL.passerIgnore, 3.2);
+      if (k > 0 && k < 1) { const x = lerp(1220, -180, k); list.push({ x, s: 0.92, f: -1, variant: 0, walk: 1, phase: (1220 - x) / 44, alpha: 1 }); }
+    }
     // cena 2: passam sem ver a loja apagada
-    if (t >= TL.passersStart && t < TL.passersEnd + 0.1) {
+    if (t >= TL.passersStart && t < TL.passersStart + TL.passersDur + 0.6) {
       [0, 1].forEach((v) => {
-        const k = prog(t, TL.passersStart + v * 0.5, 3.0);
+        const k = prog(t, TL.passersStart + v * 0.5, TL.passersDur);
         if (k <= 0 || k >= 1) return;
         const x = lerp(1220, -180, k);
         list.push({ x, s: 0.92, f: -1, variant: v, walk: 1, phase: (1220 - x) / 44 + v, alpha: 1 });
@@ -669,10 +695,11 @@
 
     // ---------- camada de texto (tela) ----------
     title(ctx, t, ['E AGORA?'], TL.title1In, TL.title1Out, { size: 128 });
-    title(ctx, t, ['OITO ANOS DE PERFIL.', 'NENHUMA CHAVE.'], TL.title2In, TL.title2Out);
+    title(ctx, t, ['OITO ANOS DE PERFIL.', 'NENHUMA CHAVE.'], [TL.title2In, TL.title2Line2], TL.title2Out);
     title(ctx, t, ['VOCÊ MORA DE', 'ALUGUEL NA INTERNET.'], TL.title3In, TL.title3Out);
-    title(ctx, t, ['A ROXXO CONSTRÓI', 'SEU ENDEREÇO.'], TL.title4In, TL.title4Out);
-    title(ctx, t, ['ENCONTRADO.', 'ENTENDIDO. CHAMADO.'], TL.title6In, TL.title6Out, { size: 104, top: 262 });
+    title(ctx, t, ['A ROXXO CONSTRÓI', 'SEU ENDEREÇO.'], [TL.title4In, TL.title4Line2], TL.title4Out);
+    const w6 = TL.title6Words;
+    title(ctx, t, [[['ENCONTRADO.', w6[0]]], [['ENTENDIDO.', w6[1]], ['CHAMADO.', w6[2]]]], w6[0], TL.title6Out, { size: 104, top: 262 });
 
     if (t >= TL.bubble3In && t < TL.bubble3Out + 0.4) {
       bubble(ctx, t, 'Você tem site?', 880, 1010, TL.bubble3In, TL.bubble3Out, 'left');
@@ -720,25 +747,19 @@
       }
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    const lines = [['Rede social é vitrine alugada.', 860], ['Site é endereço seu.', 928]];
-    lines.forEach(([s, y], i) => {
-      const v = vis(t, TL.phraseIn + i * 0.1, Infinity, 32);
-      if (v.a <= 0) return;
-      ctx.save(); ctx.globalAlpha = v.a; ctx.fillStyle = C.white; setFont(ctx, 56, 800, 'condensed');
-      ctx.fillText(s, 540, y + v.dy); ctx.restore();
-    });
     const h = vis(t, TL.handleIn, Infinity, 40);
     if (h.a > 0) {
       ctx.save(); ctx.globalAlpha = h.a; ctx.fillStyle = C.white; setFont(ctx, 120, 900, 'condensed');
-      ctx.fillText('@agenciaroxxo', 540, 1150 + h.dy); ctx.restore();
+      ctx.fillText('@agenciaroxxo', 540, 900 + h.dy); ctx.restore();
     }
-    const q = [['Se o alcance cair amanhã,', 1320], ['seu cliente te acha onde?', 1388]];
-    q.forEach(([s, y], i) => {
-      const v = vis(t, TL.questionIn + i * 0.1, Infinity, 32);
+    const slot = (txts, times, out, colors) => txts.forEach((s, i) => {
+      const v = vis(t, times[i], out, 32);
       if (v.a <= 0) return;
-      ctx.save(); ctx.globalAlpha = v.a; ctx.fillStyle = i ? C.lime : C.white; setFont(ctx, 56, 800, 'condensed');
-      ctx.fillText(s, 540, y + v.dy); ctx.restore();
+      ctx.save(); ctx.globalAlpha = v.a; ctx.fillStyle = colors[i]; setFont(ctx, 56, 800, 'condensed');
+      ctx.fillText(s, 540, 1090 + i * 70 + v.dy); ctx.restore();
     });
+    slot(['Rede social é vitrine alugada.', 'Site é endereço seu.'], TL.phraseIn, TL.phraseOut, [C.white, C.white]);
+    slot(['Se o alcance cair amanhã,', 'seu cliente te acha onde?'], TL.questionIn, Infinity, [C.white, C.lime]);
     ctx.textAlign = 'left';
   }
 

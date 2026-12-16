@@ -17,8 +17,11 @@ render no Chromium headless e encode H.264 yuv420p CRF 16.
 node audio.mjs
 node render.mjs frames 01-gancho=2.4 02-despejo=6.7 03-fachada-pronta=35 04-encerramento=49.6
 node render.mjs video
-ffmpeg -i resultados/roxxo-aluguel-sem-audio.mp4 -i resultados/trilha.wav -c:v copy -c:a aac -b:a 192k -shortest resultados/roxxo-aluguel-reel.mp4
+ffmpeg -i resultados/roxxo-aluguel-sem-audio.mp4 -i resultados/mix-narracao.wav -c:v copy -c:a aac -b:a 192k -t 50 resultados/roxxo-aluguel-reel-narracao.mp4
 ```
+
+Narração: `public/narracao-roxxo-aluguel.mp3` (41,5 s), entra em 1,0 s sem cortes nem mudança de velocidade.
+Os tempos das cenas em `timeline.js` foram medidos na fala; a música abaixa sob a voz (sidechain).
 
 Fonte: Archivo (variável, eixo de largura), licença OFL em `assets/`.
 Logo: sem arquivo fornecido, o "ROXXO" é composto em Archivo Black verde-lima #C6FF1A.
